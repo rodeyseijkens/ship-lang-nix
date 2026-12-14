@@ -1,0 +1,73 @@
+name: Auto Update
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Update package
+        env:
+          TARBALL_OUT: ${{ runner.temp }}/ship-nightly.tar.gz
+        run: ./update.sh
+
+      - name: Test build
+        run: |
+          if git diff --quiet versions.nix; then
+            echo "No version changes to build"
+            exit 0
+          fi
+          nix build .#ship --accept-flake-config --impure -L
+          ./result/bin/ship --help
+
+      - name: Commit and push
+        id: commit
+        run: |
+          if git diff --quiet versions.nix; then
+            echo "Already up to date"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add versions.nix
+          git commit -m "Update ship nightly"
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      # Mirror the tarball: upstream overwrites ship-nightly.tar.gz with every
+      # build, so this release asset is what keeps older pins fetchable.
+      - name: Create release
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          BUILD=$(sed -n 's/.*build = "\(.*\)";/\1/p' versions.nix)
+          VERSION=$(sed -n 's/.*version = "\(.*\)";/\1/p' versions.nix)
+          TAG="nightly-$BUILD"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists"
+            exit 0
+          fi
+
+          ASSET="${{ runner.temp }}/ship-nightly-$BUILD.tar.gz"
+          mv "${{ runner.temp }}/ship-nightly.tar.gz" "$ASSET"
+
+          gh release create "$TAG" "$ASSET" \
+            --target "$(git rev-parse HEAD)" \
+            --title "ship $VERSION ($BUILD)" \
+            --notes "Ship nightly build \`$BUILD\`, mirrored from https://ship-lang.dev/download/."
