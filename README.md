@@ -26,13 +26,13 @@ nix.settings = {
 };
 ```
 
-Elsewhere, run `cachix use ship-lang-nix`, or pass `--accept-flake-config` if
-your user is in `trusted-users`.
+Elsewhere, add the same two settings to `/etc/nix/nix.conf` (as
+`extra-substituters` and `extra-trusted-public-keys`), or pass
+`--accept-flake-config` if your user is in `trusted-users`.
 
 The cache holds builds made against this flake's pinned nixpkgs. With
-`inputs.nixpkgs.follows = "nixpkgs"`, Ship builds against your nixpkgs, gets a
-different store path, and compiles locally. Drop the `follows` line to use the
-cache.
+`inputs.nixpkgs.follows = "nixpkgs"` or the overlay, Ship builds against your
+nixpkgs, gets a different store path, and compiles locally.
 
 ## Direct Run (no install)
 
@@ -55,10 +55,8 @@ nix run github:rodeyseijkens/ship-lang-nix#ship-lsp --impure
 ```nix
 {
   inputs = {
-    ship = {
-      url = "github:rodeyseijkens/ship-lang-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # No nixpkgs.follows here: the binary cache only matches the flake's own pin.
+    ship.url = "github:rodeyseijkens/ship-lang-nix";
   };
 
   outputs = { self, nixpkgs, ship, ... }: {
