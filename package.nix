@@ -7,6 +7,7 @@
   gnumake,
   pkg-config,
   gzip,
+  util-linux,
   sqlite,
   makeWrapper,
   pname ? "ship",
@@ -49,7 +50,9 @@ in
       runHook postUnpack
     '';
 
-    nativeBuildInputs = [clang gnumake pkg-config gzip makeWrapper];
+    # util-linux provides flock, which the bootstrap Makefile uses to serialize
+    # driver runs and seed generation.
+    nativeBuildInputs = [clang gnumake pkg-config gzip util-linux makeWrapper];
     buildInputs = [sqlite];
 
     # The bootstrap Makefile runs its driver under `env -i PATH=$(TOOLS)` with
