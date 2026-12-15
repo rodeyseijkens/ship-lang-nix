@@ -1,6 +1,13 @@
 {
   description = "Ship - an experimental self-hosted programming language (nightly)";
 
+  # Prebuilt binaries from CI. Nix applies these only for trusted users, and
+  # asks first unless run with --accept-flake-config.
+  nixConfig = {
+    extra-substituters = ["https://ship-lang-nix.cachix.org"];
+    extra-trusted-public-keys = ["ship-lang-nix.cachix.org-1:j/+fPzBdS+Vgd1aP6COlb3ncjWZGNRpC0tEOSbBG0BU="];
+  };
+
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = {
