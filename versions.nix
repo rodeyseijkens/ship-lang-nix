@@ -1,11 +1,11 @@
 {
   nightly = {
-    version = "0-unstable-2026-12-14";
-    build = "b548ff5e3f20561d454d11d072370975";
-    sha256 = "90a30d01aa0934664d0d435e5c58805346ed47d53dc009ab65e9bc33945664ce";
-    hash = "sha256-kKMNAaoJNGZNDUNeXFiAU0btR9U9wAmrZem8M5RWZM4=";
+    version = "0-unstable-2026-12-15";
+    build = "2fad8e338250db7a8ccf8ceec35837ad";
+    sha256 = "420b5ad6e9faa9bdd05b8d7d976f716c447b1a357ecc1259379d9afa3d3bff20";
+    hash = "sha256-Qgta1un6qb3QW419l29xbER7GjV+zBJZN52a+j07/yA=";
     urls = [
-      "https://github.com/rodeyseijkens/ship-lang-nix/releases/download/nightly-b548ff5e3f20561d454d11d072370975/ship-nightly-b548ff5e3f20561d454d11d072370975.tar.gz"
+      "https://github.com/rodeyseijkens/ship-lang-nix/releases/download/nightly-2fad8e338250db7a8ccf8ceec35837ad/ship-nightly-2fad8e338250db7a8ccf8ceec35837ad.tar.gz"
       "https://ship-lang.dev/downloads/ship-nightly.tar.gz"
     ];
   };
