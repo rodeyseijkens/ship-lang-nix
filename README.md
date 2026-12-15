@@ -7,8 +7,32 @@ self-hosted programming language.
 > and binary formats can change without notice. Don't use it for anything real.
 
 Ship ships as a source snapshot only. This flake builds it from the pinned LLVM
-seed (`seed.ll.gz` → stage0 → stage1 → `shipc` → tools) with clang. The first
-build takes about 5–10 minutes.
+seed (`seed.ll.gz` → stage0 → stage1 → `shipc` → tools) with clang. That
+takes about 5–10 minutes, so CI pushes each build to a
+[binary cache](#binary-cache).
+
+## Binary cache
+
+The Auto Update workflow pushes every build to `ship-lang-nix.cachix.org`. With
+the cache enabled, Nix downloads Ship instead of compiling it.
+
+The flake lists the cache in its `nixConfig`, but Nix only applies that for
+trusted users, so enable it yourself. On NixOS:
+
+```nix
+nix.settings = {
+  substituters = [ "https://ship-lang-nix.cachix.org" ];
+  trusted-public-keys = [ "ship-lang-nix.cachix.org-1:j/+fPzBdS+Vgd1aP6COlb3ncjWZGNRpC0tEOSbBG0BU=" ];
+};
+```
+
+Elsewhere, add the same two settings to `/etc/nix/nix.conf` (as
+`extra-substituters` and `extra-trusted-public-keys`), or pass
+`--accept-flake-config` if your user is in `trusted-users`.
+
+The cache holds builds made against this flake's pinned nixpkgs. With
+`inputs.nixpkgs.follows = "nixpkgs"` or the overlay, Ship builds against your
+nixpkgs, gets a different store path, and compiles locally.
 
 ## Direct Run (no install)
 
@@ -31,10 +55,8 @@ nix run github:rodeyseijkens/ship-lang-nix#ship-lsp --impure
 ```nix
 {
   inputs = {
-    ship = {
-      url = "github:rodeyseijkens/ship-lang-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # No nixpkgs.follows here: the binary cache only matches the flake's own pin.
+    ship.url = "github:rodeyseijkens/ship-lang-nix";
   };
 
   outputs = { self, nixpkgs, ship, ... }: {
