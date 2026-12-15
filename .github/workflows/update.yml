@@ -4,6 +4,15 @@ on:
   schedule:
     - cron: '0 */6 * * *'
   workflow_dispatch:
+  # A packaging change alters the store path, so rebuild to refill the cache.
+  push:
+    branches: [main]
+    paths: [package.nix, flake.nix, flake.lock]
+
+# Push and schedule runs both commit to main; never let them overlap.
+concurrency:
+  group: auto-update
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -19,6 +28,12 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
+      # Pushes every path built after this step to the binary cache.
+      - uses: cachix/cachix-action@v18
+        with:
+          name: ship-lang-nix
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+
       - name: Update package
         env:
           TARBALL_OUT: ${{ runner.temp }}/ship-nightly.tar.gz
@@ -26,7 +41,7 @@ jobs:
 
       - name: Test build
         run: |
-          if git diff --quiet versions.nix; then
+          if git diff --quiet versions.nix && [ "$GITHUB_EVENT_NAME" = schedule ]; then
             echo "No version changes to build"
             exit 0
           fi
