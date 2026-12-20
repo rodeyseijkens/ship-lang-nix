@@ -4,13 +4,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSIONS_NIX="$SCRIPT_DIR/versions.nix"
 MANIFEST_URL="https://ship-lang.dev/releases.json"
-UPSTREAM_URL="https://ship-lang.dev/downloads/ship-nightly.tar.gz"
+DOWNLOADS_URL="https://ship-lang.dev/downloads"
+TARGET="linux-amd64"
 MIRROR_REPO="rodeyseijkens/ship-lang-nix"
 
-# Upstream publishes one mutable URL (ship-nightly.tar.gz) and replaces it with
-# every nightly, so a pinned hash breaks as soon as a new build lands. The CI
-# workflow therefore mirrors each tarball as a GitHub release asset, and the
-# package lists that mirror first and upstream second.
+# Upstream makes no promise to keep old nightlies around. The CI workflow
+# therefore mirrors each tarball as a GitHub release asset, and the package
+# lists that mirror first and upstream second.
 #
 # Set TARBALL_OUT to keep the verified tarball (CI uploads it to the release).
 
@@ -20,7 +20,18 @@ current_field() {
 
 manifest=$(curl -fsSL --retry 3 --retry-delay 2 "$MANIFEST_URL")
 build=$(jq -er '.build' <<<"$manifest")
-sha256=$(jq -er '.artifacts[] | select(.target == "source") | .sha256' <<<"$manifest")
+
+# jq -e exits without a message when nothing matches, so report a manifest
+# change (renamed target, missing field) explicitly.
+if ! artifact=$(jq -er --arg target "$TARGET" \
+    'first(.artifacts[] | select(.target == $target)) | "\(.file // error("no file")) \(.sha256 // error("no sha256"))"' \
+    <<<"$manifest"); then
+    echo "error: no usable $TARGET artifact in $MANIFEST_URL:" >&2
+    echo "$manifest" >&2
+    exit 1
+fi
+read -r file sha256 <<<"$artifact"
+upstream_url="$DOWNLOADS_URL/$file"
 
 current_build=$(current_field build)
 echo "Current build: $current_build"
@@ -35,8 +46,8 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 tarball="$tmp/ship-nightly-$build.tar.gz"
 
-echo "Downloading $UPSTREAM_URL..."
-curl -fsSL --retry 3 --retry-delay 2 -o "$tarball" "$UPSTREAM_URL"
+echo "Downloading $upstream_url..."
+curl -fsSL --retry 3 --retry-delay 2 -o "$tarball" "$upstream_url"
 
 # releases.json and the tarball are separate requests; make sure the bytes we
 # pin belong to the build the manifest announced.
@@ -63,7 +74,7 @@ cat > "$VERSIONS_NIX" <<EOF
     hash = "$hash";
     urls = [
       "$mirror_url"
-      "$UPSTREAM_URL"
+      "$upstream_url"
     ];
   };
 }
