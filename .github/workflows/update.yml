@@ -65,8 +65,8 @@ jobs:
           git push
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-      # Mirror the tarball: upstream overwrites ship-nightly.tar.gz with every
-      # build, so this release asset is what keeps older pins fetchable.
+      # Mirror the tarball: upstream makes no promise to keep old nightlies, so
+      # this release asset is what keeps older pins fetchable.
       - name: Create release
         if: steps.commit.outputs.pushed == 'true'
         env:

@@ -118,7 +118,8 @@ because `ship build`/`exec`/`test` compile through clang at runtime.
 The upstream archive holds only these three binaries. It leaves out
 `ship-studio`, `ship-lsp`, `ship-tui`, the vendored C sources and the offline
 book, so `ship studio`, `ship lsp`, `ship tui` and `ship book` fail. To keep
-those tools, pin the last source build packaged here:
+studio, lsp and tui, pin the last source build packaged here. It may no longer be
+in the binary cache, and then it compiles locally in about 5–10 minutes:
 
 ```nix
 ship.url = "github:rodeyseijkens/ship-lang-nix/nightly-c22fa7bb3bd2043d531ec18d87b5b1bd";
@@ -129,8 +130,8 @@ ship.url = "github:rodeyseijkens/ship-lang-nix/nightly-c22fa7bb3bd2043d531ec18d8
 - The archive has no top-level folder, so this package extracts it as-is.
 - The binaries expect `/lib64/ld-linux-x86-64.so.2`, which NixOS doesn't have.
   `autoPatchelfHook` points them at the glibc from nixpkgs.
-- `ship-serve` puts its socket in `/tmp` and refuses directories that aren't
-  owned by root or the current user.
+- `ship-serve` puts its socket under `$XDG_RUNTIME_DIR/ship`. Set
+  `SHIP_SERVE_SOCK` to override the path.
 
 ## Updates
 
