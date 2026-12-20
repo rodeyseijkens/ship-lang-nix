@@ -6,15 +6,16 @@ self-hosted programming language.
 > **Upstream warning:** Ship is an experimental nightly. Syntax, stdlib, tooling
 > and binary formats can change without notice. Don't use it for anything real.
 
-Ship ships as a source snapshot only. This flake builds it from the pinned LLVM
-seed (`seed.ll.gz` → stage0 → stage1 → `shipc` → tools) with clang. That
-takes about 5–10 minutes, so CI pushes each build to a
+Since 2026-12-20, upstream publishes prebuilt Linux x86-64 binaries instead of a
+source snapshot. This flake patches those binaries to run on NixOS and wraps them
+with the toolchain they need. CI pushes each result to a
 [binary cache](#binary-cache).
 
 ## Binary cache
 
 The Auto Update workflow pushes every build to `ship-lang-nix.cachix.org`. With
-the cache enabled, Nix downloads Ship instead of compiling it.
+the cache enabled, Nix downloads the finished package instead of patching the
+binaries locally.
 
 The flake lists the cache in its `nixConfig`, but Nix only applies that for
 trusted users, so enable it yourself. On NixOS:
@@ -31,8 +32,9 @@ Elsewhere, add the same two settings to `/etc/nix/nix.conf` (as
 `--accept-flake-config` if your user is in `trusted-users`.
 
 The cache holds builds made against this flake's pinned nixpkgs. With
-`inputs.nixpkgs.follows = "nixpkgs"` or the overlay, Ship builds against your
-nixpkgs, gets a different store path, and compiles locally.
+`inputs.nixpkgs.follows = "nixpkgs"` or the overlay, Ship is packaged against your
+nixpkgs and gets a different store path, so Nix patches it locally. That nixpkgs
+needs glibc 2.44 or newer.
 
 ## Direct Run (no install)
 
@@ -41,11 +43,11 @@ nix run github:rodeyseijkens/ship-lang-nix --impure -- --help
 nix run github:rodeyseijkens/ship-lang-nix --impure -- new demo
 ```
 
-Other tools are exposed as apps:
+The compiler and the daemon are exposed as apps too:
 
 ```bash
-nix run github:rodeyseijkens/ship-lang-nix#ship-studio --impure
-nix run github:rodeyseijkens/ship-lang-nix#ship-lsp --impure
+nix run github:rodeyseijkens/ship-lang-nix#shipc --impure -- --help
+nix run github:rodeyseijkens/ship-lang-nix#ship-serve --impure -- --help
 ```
 
 ## Installation
@@ -91,7 +93,7 @@ or import `ship.homeManagerModules.default`.
 }
 ```
 
-The package is marked `unfree` because the source snapshot has no license
+The package is marked `unfree` because the upstream archive has no license
 file, so overlay users need `nixpkgs.config.allowUnfree = true` (or an
 `allowUnfreePredicate` for `ship`). The flake's own `packages` output
 already allows it.
@@ -109,37 +111,36 @@ nix profile install github:rodeyseijkens/ship-lang-nix --impure
 | `ship`        | CLI: `new`, `build`, `check`, `test`, `exec`, `tool`…   |
 | `shipc`       | Compiler                                               |
 | `ship-serve`  | Compile daemon that `ship` starts on demand            |
-| `ship-studio` | Studio workbench (`ship studio web`)                   |
-| `ship-lsp`    | Language server (`ship lsp`)                           |
-| `ship-tui`    | Terminal UI (`ship tui`)                               |
 
 Each binary is wrapped with clang, lld, make, pkg-config and gzip on `PATH`,
 because `ship build`/`exec`/`test` compile through clang at runtime.
 
-Headers live in `$out/lib/ship`, and the vendored C sources and agent skills
-live in `$out/share/ship`.
+The upstream archive holds only these three binaries. It leaves out
+`ship-studio`, `ship-lsp`, `ship-tui`, the vendored C sources and the offline
+book, so `ship studio`, `ship lsp`, `ship tui` and `ship book` fail. To keep
+studio, lsp and tui, pin the last source build packaged here. It may no longer be
+in the binary cache, and then it compiles locally in about 5–10 minutes:
+
+```nix
+ship.url = "github:rodeyseijkens/ship-lang-nix/nightly-c22fa7bb3bd2043d531ec18d87b5b1bd";
+```
 
 ## Packaging notes
 
-- Upstream's install instructions extract with `--strip-components=1`, but the
-  archive has no top-level folder, so that mangles the tree. This package
-  extracts it as-is.
-- The bootstrap runs its driver under `env -i PATH=$(TOOLS)`, defaulting to
-  `/usr/bin:/bin`. The build passes the sandbox `PATH` instead.
-- `ship-studio`, `ship-lsp` and `ship-tui` are best-effort. If a nightly can't
-  compile one of them (build `e68181e8…` shipped a broken `tools/tui/tui.sexp`),
-  the package leaves that tool out instead of failing to build.
-- `ship-serve` puts its socket in `/tmp` and refuses directories that aren't
-  owned by root or the current user.
+- The archive has no top-level folder, so this package extracts it as-is.
+- The binaries expect `/lib64/ld-linux-x86-64.so.2`, which NixOS doesn't have.
+  `autoPatchelfHook` points them at the glibc from nixpkgs.
+- `ship-serve` puts its socket under `$XDG_RUNTIME_DIR/ship`. Set
+  `SHIP_SERVE_SOCK` to override the path.
 
 ## Updates
 
-Upstream serves a single mutable `ship-nightly.tar.gz`. A GitHub Action runs
+Upstream replaces its nightly with every build. A GitHub Action runs
 `./update.sh` every 6 hours. It reads `https://ship-lang.dev/releases.json`,
-checks the tarball's sha256 against the manifest, pins it in `versions.nix`,
-test-builds, and mirrors the tarball as a `nightly-<build>` release asset. The
-package fetches from that mirror first, so an older pin still builds after
-upstream has moved on.
+downloads the `linux-amd64` archive listed there, checks its sha256, pins it in
+`versions.nix`, test-builds, and mirrors the archive as a `nightly-<build>`
+release asset. The package fetches from that mirror first, so an older pin still
+builds after upstream has moved on.
 
 ```bash
 ./update.sh          # update to the latest nightly
@@ -148,7 +149,7 @@ FORCE=1 ./update.sh  # re-pin even if the build id hasn't changed
 
 ## License
 
-The Nix packaging is MIT. Ship's source snapshot ships without a license.
+The Nix packaging is MIT. Ship's archive comes without a license.
 
 ## Links
 

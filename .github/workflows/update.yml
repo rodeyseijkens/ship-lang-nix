@@ -46,7 +46,9 @@ jobs:
             exit 0
           fi
           nix build .#ship --accept-flake-config --impure -L
-          ./result/bin/ship --help
+          for bin in ship shipc ship-serve; do
+            "./result/bin/$bin" --help
+          done
 
       - name: Commit and push
         id: commit
@@ -63,8 +65,8 @@ jobs:
           git push
           echo "pushed=true" >> "$GITHUB_OUTPUT"
 
-      # Mirror the tarball: upstream overwrites ship-nightly.tar.gz with every
-      # build, so this release asset is what keeps older pins fetchable.
+      # Mirror the tarball: upstream makes no promise to keep old nightlies, so
+      # this release asset is what keeps older pins fetchable.
       - name: Create release
         if: steps.commit.outputs.pushed == 'true'
         env:

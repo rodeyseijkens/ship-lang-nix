@@ -43,8 +43,6 @@
       ship = app "ship";
       shipc = app "shipc";
       ship-serve = app "ship-serve";
-      ship-studio = app "ship-studio";
-      ship-lsp = app "ship-lsp";
     };
 
     overlays.default = final: prev: {
