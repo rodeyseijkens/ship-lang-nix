@@ -46,7 +46,9 @@ jobs:
             exit 0
           fi
           nix build .#ship --accept-flake-config --impure -L
-          ./result/bin/ship --help
+          for bin in ship shipc ship-serve; do
+            "./result/bin/$bin" --help
+          done
 
       - name: Commit and push
         id: commit
